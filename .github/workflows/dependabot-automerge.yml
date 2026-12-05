@@ -89,12 +89,12 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           REASON: ${{ steps.decide.outputs.reason }}
-          FAILED: ${{ failure() }}
+          JOB_STATUS: ${{ job.status }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$DISCORD_WEBHOOK_URL" ] || { echo "No DISCORD_WEBHOOK_URL Dependabot secret; skipping"; exit 0; }
           repo="${GH_REPO#*/}"
-          if [ "$FAILED" = "true" ]; then
+          if [ "$JOB_STATUS" != "success" ]; then
             msg="⚠️ **$repo**: auto-merge stopped for [$PR_TITLE]($PR_URL) — checks failed or merge refused. [Run]($RUN_URL)"
           else
             msg="👀 **$repo**: [$PR_TITLE]($PR_URL) needs review ($REASON)."
