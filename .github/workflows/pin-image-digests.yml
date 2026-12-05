@@ -1,0 +1,64 @@
+name: Pin image digests
+
+# Adds an @sha256 digest to every image in PIN_PATHS that has a tag but no
+# digest (Dockerfile FROM lines and third-party compose images; ACR images
+# are skipped). Dependabot only raises a PR when the image behind a tag
+# changes if the digest is pinned, so run this after adding a new image.
+#
+# Runs on a push to the deps/pin-image-digests branch, or by hand.
+
+on:
+  push:
+    branches: [deps/pin-image-digests]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # commit the pins back to the branch
+      actions: write    # re-run the branch's checks on the pinned commit
+    env:
+      PIN_PATHS: "Dockerfile"
+      RECHECK_WORKFLOW: "ci.yml"
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve and pin digests
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, json
+          from_re = re.compile(r'^(\s*FROM\s+(?:--platform=\S+\s+)?)([^\s@$]+:[^\s@$]+)(\s.*)?$', re.I)
+          img_re  = re.compile(r'^(\s*image:\s*)([^\s@$#"\']+:[^\s@$#"\']+)(\s*(?:#.*)?)$')
+          cache = {}
+          def digest(ref):
+              if ref not in cache:
+                  out = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', ref, '--format', '{{json .Manifest}}'],
+                                       check=True, capture_output=True, text=True).stdout
+                  cache[ref] = json.loads(out)['digest']
+              return cache[ref]
+          for path in os.environ['PIN_PATHS'].split():
+              lines = open(path).read().split('\n')
+              for i, line in enumerate(lines):
+                  for rx in (from_re, img_re):
+                      m = rx.match(line)
+                      if m and 'azurecr.io' not in m.group(2):
+                          ref = m.group(2)
+                          lines[i] = f"{m.group(1)}{ref}@{digest(ref)}{m.group(3) or ''}"
+                          print(f"{path}: {ref} -> {digest(ref)}")
+              open(path, 'w').write('\n'.join(lines))
+          PY
+
+      - name: Commit
+        run: |
+          if git diff --quiet; then echo "Nothing to pin"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(deps): pin image digests"
+          git push
+          # Commits made with GITHUB_TOKEN do not trigger workflows; re-run the checks.
+          if [ -n "$RECHECK_WORKFLOW" ]; then gh workflow run "$RECHECK_WORKFLOW" --ref "$GITHUB_REF_NAME" || true; fi

@@ -1,0 +1,103 @@
+name: Dependabot auto-merge
+
+# Dependabot PRs for base images, compose images and GitHub Actions.
+# Digest, patch and minor updates merge automatically once this PR's checks
+# (the ci.yml run for the same commit) pass, then ci.yml is started on main.
+# Major updates, and minor updates to the images in REVIEW_REQUIRED, wait for
+# a person and are announced on Discord.
+#
+# DISCORD_WEBHOOK_URL must exist as a *Dependabot* secret: workflows started by
+# Dependabot cannot read Actions secrets.
+# Policy: docs/security-baseline.md in AMSAT-NA/amsat-it-infra.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write        # merge the PR
+      pull-requests: write   # merge the PR
+      actions: write         # watch the checks run, start the deploy
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      CHECKS_WORKFLOW: ci.yml
+      DEPLOY_WORKFLOW: ci.yml
+      REVIEW_REQUIRED: ""
+    steps:
+      - name: Read Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Decide
+        id: decide
+        env:
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          auto=true; reason=""
+          if [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
+            auto=false; reason="major version update"
+          fi
+          for d in ${DEPS//,/ }; do
+            for r in $REVIEW_REQUIRED; do
+              if [ "${d##*/}" = "$r" ] && [ "$UPDATE_TYPE" = "version-update:semver-minor" ]; then
+                auto=false; reason="minor update to $r needs review"
+              fi
+            done
+          done
+          echo "update-type=${UPDATE_TYPE:-digest} deps=$DEPS auto=$auto $reason"
+          echo "auto=$auto" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the PR's checks
+        if: steps.decide.outputs.auto == 'true'
+        run: |
+          id=""
+          for i in $(seq 1 30); do
+            id=$(gh run list --workflow "$CHECKS_WORKFLOW" --commit "$HEAD_SHA" --event pull_request \
+                   --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+            sleep 20
+          done
+          [ -n "$id" ] || { echo "::error::No $CHECKS_WORKFLOW run found for $HEAD_SHA"; exit 1; }
+          gh run watch "$id" --exit-status --interval 30
+
+      - name: Merge
+        if: steps.decide.outputs.auto == 'true'
+        run: gh pr merge "$PR_URL" --squash --delete-branch
+
+      # A merge made with GITHUB_TOKEN does not start push-triggered workflows,
+      # so start the deploy explicitly (workflow_dispatch is the exception).
+      - name: Start the deploy
+        if: steps.decide.outputs.auto == 'true'
+        run: gh workflow run "$DEPLOY_WORKFLOW" --ref main
+
+      - name: Tell Discord
+        if: always() && (steps.decide.outputs.auto == 'false' || failure())
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          FAILED: ${{ failure() }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$DISCORD_WEBHOOK_URL" ] || { echo "No DISCORD_WEBHOOK_URL Dependabot secret; skipping"; exit 0; }
+          repo="${GH_REPO#*/}"
+          if [ "$FAILED" = "true" ]; then
+            msg="⚠️ **$repo**: auto-merge stopped for [$PR_TITLE]($PR_URL) — checks failed or merge refused. [Run]($RUN_URL)"
+          else
+            msg="👀 **$repo**: [$PR_TITLE]($PR_URL) needs review ($REASON)."
+          fi
+          jq -n --arg c "$msg" '{content: $c, flags: 4}' |
+            curl -sf -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL"

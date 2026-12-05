@@ -1,0 +1,30 @@
+# Dependabot: base images, third-party compose images and GitHub Actions.
+# Patch, minor and digest updates are merged and deployed automatically by
+# .github/workflows/dependabot-automerge.yml; majors wait for review.
+# Policy: docs/security-baseline.md in AMSAT-NA/amsat-it-infra.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories:
+      - "/"
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: "Etc/UTC"
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
