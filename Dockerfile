@@ -1,5 +1,5 @@
 # ── Stage 1: Build ────────────────────────────────────────────────────────────
-FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS builder
+FROM node:26-alpine AS builder
 
 # Commit SHA passed in by GitHub Actions (--build-arg COMMIT_SHA=${{ github.sha }})
 # Falls back to 'development' for local builds without the arg set.
@@ -25,7 +25,7 @@ RUN npm prune --omit=dev
 
 
 # ── Stage 2: Production image ─────────────────────────────────────────────────
-FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS production
+FROM node:26-alpine AS production
 
 # Re-declare ARG and promote to ENV so it is readable at runtime as process.env.COMMIT_SHA
 ARG COMMIT_SHA=development
