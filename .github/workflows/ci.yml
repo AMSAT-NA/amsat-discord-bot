@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:   # started by the Dependabot auto-merge workflow after a merge
 
 jobs:
   # ── Job 1: Typecheck & compile ───────────────────────────────────────────────
@@ -59,7 +60,7 @@ jobs:
     name: Push to ACR
     runs-on: ubuntu-latest
     needs: [build, docker]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       id-token: write   # required for OIDC token request
       contents: read
@@ -101,7 +102,7 @@ jobs:
     name: Configure Server Environment
     runs-on: ubuntu-latest
     needs: push
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
     steps:
       - name: Checkout
@@ -153,10 +154,13 @@ jobs:
 
   # ── Job 5: Pull image and restart container (main branch only) ───────────────
   deploy:
+    concurrency:
+      group: deploy-azure193-${{ github.repository }}
+      cancel-in-progress: false
     name: Deploy
     runs-on: ubuntu-latest
     needs: configure-env
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
     steps:
       - name: Configure SSH
@@ -176,3 +180,35 @@ jobs:
           docker compose pull
           docker compose up -d --force-recreate
           ENDSSH
+
+  # ── Discord: deploy result ───────────────────────────────────────────────────
+  # Needs the DISCORD_WEBHOOK_URL Actions secret (org-level). Silent if unset.
+  notify:
+    name: Discord notification
+    runs-on: ubuntu-latest
+    needs: [deploy]
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ) &&
+      needs.deploy.result != 'skipped'
+    steps:
+      - name: Post to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.deploy.result }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$DISCORD_WEBHOOK_URL" ] || { echo "No DISCORD_WEBHOOK_URL secret; skipping"; exit 0; }
+          repo="${GITHUB_REPOSITORY#*/}"
+          subject=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.message | split("\n")[0]')
+          author=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.author.login // .commit.author.name')
+          link="[\`${SHA:0:7}\`](https://github.com/$GITHUB_REPOSITORY/commit/$SHA)"
+          case "$RESULT" in
+            success) msg="✅ **$repo** deployed to azure193 — $link $subject (by $author)" ;;
+            *)       msg="❌ **$repo** deploy **$RESULT** — $link $subject (by $author). [Run]($RUN_URL)" ;;
+          esac
+          jq -n --arg c "$msg" '{content: $c, flags: 4}' |
+            curl -sf -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL"
