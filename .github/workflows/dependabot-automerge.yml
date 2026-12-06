@@ -1,8 +1,7 @@
 name: Dependabot auto-merge
 
-# Dependabot PRs. Only container images (docker, docker-compose) merge
-# automatically; every other ecosystem (npm, GitHub Actions, …) waits for review.
-# Their digest, patch and minor updates merge automatically once this PR's checks
+# Dependabot PRs for container images, app dependencies and GitHub Actions.
+# Digest, patch and minor updates (including security updates) merge automatically once this PR's checks
 # (the ci.yml run for the same commit) pass, then ci.yml is started on main.
 # Major updates, and minor updates to the images in REVIEW_REQUIRED, wait for
 # a person and are announced on Discord.
@@ -49,13 +48,7 @@ jobs:
           ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
         run: |
           auto=true; reason=""
-          # Only container images merge automatically. Code dependencies (npm,
-          # GitHub Actions, …) always wait for a person to review and merge.
-          case "$ECOSYSTEM" in
-            docker|docker_compose|docker-compose) ;;
-            *) auto=false; reason="$ECOSYSTEM dependency update — review and merge by hand" ;;
-          esac
-          if [ "$auto" = true ] && [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
+          if [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
             auto=false; reason="major version update"
           fi
           for d in ${DEPS//,/ }; do
