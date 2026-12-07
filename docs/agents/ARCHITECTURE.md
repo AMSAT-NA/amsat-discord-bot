@@ -130,6 +130,6 @@ The bot requires the **Server Members Intent** (privileged) to call `guild.membe
 
 ## Runtime
 
-- **Node.js v22 LTS** — do not downgrade; v22 is pinned in `.nvmrc`, `package.json` engines, Dockerfile, and CI.
+- **Node.js v26 LTS** — do not downgrade; v26 is pinned in `.nvmrc`, `package.json` engines, Dockerfile, and CI. Dependabot proposes only even-numbered (LTS) Node releases.
 - **Docker** — production deployment is always via `docker compose up -d`. The Dockerfile uses a multi-stage build; see `docs/agents/GOTCHAS.md` for why.
 - **No HTTP server** — there is no Express or Fastify instance. The bot is purely event-driven via the Discord WebSocket gateway.

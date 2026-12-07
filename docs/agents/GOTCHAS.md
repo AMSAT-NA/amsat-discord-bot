@@ -16,7 +16,7 @@ npm error gyp ERR! not ok
 
 **Cause:** `better-sqlite3` is a native Node.js module that compiles C++ via `node-gyp` during `npm install`. Alpine Linux doesn't include Python, `make`, or `g++` by default.
 
-**Fix:** The Dockerfile uses a two-stage build. The builder stage installs `python3 make g++` via apk and compiles the native binary. The production stage copies `node_modules` from the builder — no recompilation needed since both stages use the same `node:22-alpine` base.
+**Fix:** The Dockerfile uses a two-stage build. The builder stage installs `python3 make g++` via apk and compiles the native binary. The production stage copies `node_modules` from the builder — no recompilation needed since both stages use the same `node:26-alpine` base.
 
 Do not add `npm install` or `npm ci` to the production stage. The compiled `.node` binary must come from the builder.
 
@@ -49,11 +49,17 @@ Error: Dependencies lock file is not found. Supported file patterns: package-loc
 
 **Fix:** Either commit the lock file (preferred), or remove `cache: 'npm'` from the action config.
 
-### Node v23 causes peer dependency errors
+### Odd-numbered Node releases (23, 25, 27…) cause peer dependency errors
 
-**Cause:** Node v23 is an odd-numbered "current" release, not LTS. Some packages explicitly exclude it from their peer dependency ranges.
+**Cause:** Odd-numbered Node releases are short-lived "current" releases, not LTS. Some packages explicitly exclude it from their peer dependency ranges.
 
-**Fix:** Use Node v22 LTS. The project pins v22 in `.nvmrc`, `package.json` engines, Dockerfile, and CI. Use `nvm install 22 && nvm use 22` locally.
+**Fix:** Use Node v26 LTS. The project pins v26 in `.nvmrc`, `package.json` engines, Dockerfile, and CI, and `.github/dependabot.yml` ignores odd-numbered Node releases. Use `nvm install 26 && nvm use 26` locally.
+
+### better-sqlite3 below v13 does not build on new Node majors
+
+**Cause:** better-sqlite3 before v13 used the V8/NAN API, so each Node major needed a new release and prebuilt binary; on Node 26, v9 failed to compile under node-gyp.
+
+**Fix:** Stay on better-sqlite3 v13 or later, which uses N-API and works across Node versions. Upgrade it before (or with) any Node major bump.
 
 ---
 
@@ -90,7 +96,7 @@ npm error peer eslint@"^8.56.0" from @typescript-eslint/parser@7.x
 
 GitHub deprecated Node 20 as the actions runtime with a forced migration deadline of **June 16, 2026**. Actions pinned to `@v4` will break after that date.
 
-**Fix:** Use `actions/checkout@v5` and `actions/setup-node@v5`, which run on Node 24 internally. The `node-version` input is independent — you can still set `node-version: '22'` to install Node 22 for your build steps.
+**Fix:** Use `actions/checkout@v5`+ and `actions/setup-node@v5`+ (the repo is on v7, kept current by Dependabot), which run on Node 24 internally. The `node-version` input is independent of the action's own runtime and sets the Node used for build steps (`'26'` here).
 
 ---
 

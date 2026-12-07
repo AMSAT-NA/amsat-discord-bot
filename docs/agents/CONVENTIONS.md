@@ -117,7 +117,7 @@ The Dockerfile uses a **two-stage build**:
 1. **builder** — installs all deps (including dev), compiles TypeScript, prunes dev deps. Has `python3 make g++` for native module compilation.
 2. **production** — copies `node_modules` and `dist/` from builder. No build tools.
 
-Do not add `RUN npm install` or `RUN npm ci` to the production stage. Native modules compiled in the builder stage are binary-compatible because both stages share the same `node:22-alpine` base image.
+Do not add `RUN npm install` or `RUN npm ci` to the production stage. Native modules compiled in the builder stage are binary-compatible because both stages share the same `node:26-alpine` base image.
 
 ---
 

@@ -8,6 +8,10 @@ updates:
   - package-ecosystem: docker
     directories:
       - "/"
+    ignore:
+      # Node: LTS (even-numbered) releases only; odd releases have short support.
+      - dependency-name: "node"
+        versions: ["23.x", "25.x", "27.x", "29.x", "31.x"]
     schedule:
       interval: daily
       time: "06:00"
