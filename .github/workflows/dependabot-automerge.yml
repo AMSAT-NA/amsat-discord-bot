@@ -1,7 +1,7 @@
 name: Dependabot auto-merge
 
-# Dependabot PRs for base images, compose images and GitHub Actions.
-# Digest, patch and minor updates merge automatically once this PR's checks
+# Dependabot PRs for container images, app dependencies and GitHub Actions.
+# Digest, patch and minor updates (including security updates) merge automatically once this PR's checks
 # (the ci.yml run for the same commit) pass, then ci.yml is started on main.
 # Major updates, and minor updates to the images in REVIEW_REQUIRED, wait for
 # a person and are announced on Discord.
@@ -45,6 +45,7 @@ jobs:
         env:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
           DEPS: ${{ steps.meta.outputs.dependency-names }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
         run: |
           auto=true; reason=""
           if [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
@@ -57,7 +58,7 @@ jobs:
               fi
             done
           done
-          echo "update-type=${UPDATE_TYPE:-digest} deps=$DEPS auto=$auto $reason"
+          echo "ecosystem=$ECOSYSTEM update-type=${UPDATE_TYPE:-digest} deps=$DEPS auto=$auto $reason"
           echo "auto=$auto" >> "$GITHUB_OUTPUT"
           echo "reason=$reason" >> "$GITHUB_OUTPUT"
 
