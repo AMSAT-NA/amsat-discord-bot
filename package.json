@@ -9,6 +9,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "deploy-commands": "ts-node-dev --transpile-only src/deploy-commands.ts",
     "typecheck": "tsc --noEmit",
+    "test": "rm -rf build-test && tsc -p tsconfig.test.json && node --test \"build-test/test/**/*.test.js\"",
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {

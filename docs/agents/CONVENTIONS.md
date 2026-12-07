@@ -110,6 +110,19 @@ Log levels by use:
 
 ---
 
+## Tests
+
+`npm test` compiles `src/` and `test/` with `tsconfig.test.json` into `build-test/` and runs every `test/**/*.test.ts` with Node's built-in runner (`node:test`). CI runs it on every PR, and the Dependabot auto-merge waits on that CI run, so **the tests are what stands between a dependency update and production**.
+
+- **Every slash command and subcommand has a test**, including the error paths a user can hit. A new command, subcommand or option needs one in the same PR. `test/commands.test.ts` checks the registered command and subcommand names, so it fails until you update it.
+- Nothing leaves the process. `test/setup.ts` sets a fake environment, uses an in-memory SQLite database, and mocks `axios.get`/`axios.post` (WildApricot, the status catalog, the TLE and GP feeds) and `SESClient.send`. Tests set `http.contacts`, `http.tleText`, `http.failUrls`… and read `sentEmails`. `test/discord.ts` fakes interactions, guilds and members and records every reply.
+- **Import `./setup` first** in every test file, before anything from `src/`: `src/config.ts` validates `process.env` at import.
+- Each test file runs in its own process, so each gets a fresh database and fresh caches; tests within a file share them and run in order.
+- No test framework dependency: `node:test` and `node:assert` only.
+- The image itself is smoke-tested in CI (`test/smoke-image.js`): it loads the built `dist/` with the production `node_modules`, so a runtime dependency left in `devDependencies` or a native module that doesn't load fails before deploy.
+
+---
+
 ## Dockerfile / Build
 
 The Dockerfile uses a **two-stage build**:

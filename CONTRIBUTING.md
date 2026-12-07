@@ -23,6 +23,7 @@ npm run dev            # hot-reload dev server
 ## Code Standards
 
 - **TypeScript** — all source files are `.ts`. Run `npm run typecheck` before submitting.
+- **Tests** — run `npm test` before submitting. A new command, subcommand or option needs a test in `test/` (see [docs/agents/CONVENTIONS.md](docs/agents/CONVENTIONS.md#tests)). CI runs the tests, then builds the Docker image and smoke-tests it.
 - **No secrets in source** — all configuration must come from environment variables defined in `src/config.ts`.
 - **Ephemeral replies** — all bot replies to users should use `ephemeral: true` so membership info is never exposed to the channel.
 - **Error handling** — every command handler has a top-level try/catch. Don't let unhandled promise rejections reach the Discord client.
@@ -34,6 +35,7 @@ The `/admin` command is intentionally designed to be extended. To add a new subc
 1. Add a `.addSubcommand(...)` block to the `data` builder in `src/commands/admin.ts`
 2. Add a `if (sub === 'your-command') await handleYourCommand(interaction);` line in `execute()`
 3. Write the `async function handleYourCommand(...)` handler
+4. Add its name to the subcommand list in `test/commands.test.ts` and a test in `test/admin.test.ts`
 
 ## Adding Support for a New WildApricot Field
 
