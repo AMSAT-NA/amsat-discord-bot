@@ -1,0 +1,60 @@
+name: Daily digest
+
+# Posts a once-a-day summary of this repo to Discord: deploys, merged PRs,
+# Dependabot PRs waiting for review, and failed runs on main, for the last
+# 24 hours. Nothing is posted on a day with nothing to report.
+# Needs the DISCORD_WEBHOOK_URL Actions secret.
+# Policy: docs/agents/IMAGE-UPDATES.md in AMSAT-NA/amsat-it-infra.
+
+on:
+  schedule:
+    - cron: "7 1 * * *"   # 01:07 UTC (08:07 in Bangkok)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      DEPLOY_WORKFLOW: ci.yml
+    steps:
+      - name: Build and post the digest
+        run: |
+          [ -n "$DISCORD_WEBHOOK_URL" ] || { echo "No DISCORD_WEBHOOK_URL secret; skipping"; exit 0; }
+          R="$GITHUB_REPOSITORY"; name="${R#*/}"
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          url="https://github.com/$R"
+
+          deploys=$(gh api "repos/$R/actions/workflows/$DEPLOY_WORKFLOW/runs?branch=main&created=>=$since&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event=="push" or .event=="workflow_dispatch" or .event=="workflow_run") | select(.status=="completed")]')
+          ok=$(jq '[.[] | select(.conclusion=="success")] | length' <<<"$deploys")
+          bad=$(jq -r '[.[] | select(.conclusion!="success" and .conclusion!="skipped" and .conclusion!="cancelled")] | .[] | "• [\(.head_sha[0:7])](\(.html_url)) \(.conclusion)"' <<<"$deploys")
+
+          merged=$(gh api "search/issues?q=repo:$R+is:pr+is:merged+merged:>=$since&per_page=50" \
+            --jq '.items[] | "• [#\(.number)](\(.html_url)) \(.title) — \(.user.login | sub("\\[bot\\]$"; ""))"')
+
+          review=$(gh api "repos/$R/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.user.login=="dependabot[bot]") | "• [#\(.number)](\(.html_url)) \(.title) (open \(((now - (.created_at | fromdateiso8601)) / 86400 | floor))d)"')
+
+          failed=$(gh api "repos/$R/actions/runs?branch=main&created=>=$since&status=failure&per_page=50" \
+            --jq '.workflow_runs[] | select(.path | endswith("/'"$DEPLOY_WORKFLOW"'") | not) | "• [\(.name)](\(.html_url))"' | sort -u)
+
+          if [ "$ok" = 0 ] && [ -z "$bad$merged$review$failed" ]; then echo "Nothing to report"; exit 0; fi
+
+          msg="📋 **$name** — daily digest ([repo]($url))"
+          [ "$ok" != 0 ] && msg+=$'\n'"✅ $ok successful CD run(s) on main"
+          [ -n "$bad" ] && msg+=$'\n'"❌ Failed deploys:"$'\n'"$bad"
+          [ -n "$merged" ] && msg+=$'\n'"🔀 Merged:"$'\n'"$merged"
+          [ -n "$review" ] && msg+=$'\n'"👀 Waiting for review:"$'\n'"$review"
+          [ -n "$failed" ] && msg+=$'\n'"⚠️ Other failed runs on main:"$'\n'"$failed"
+          # Discord's limit is 2000 characters.
+          [ ${#msg} -gt 1950 ] && msg="${msg:0:1900}"$'\n'"… (truncated — see [the repo]($url))"
+          printf '%s\n' "$msg"
+          jq -n --arg c "$msg" '{content: $c, flags: 4}' |
+            curl -sf -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL"
