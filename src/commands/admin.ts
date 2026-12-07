@@ -7,7 +7,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { config } from '../config';
-import { statements, VerifiedMember } from '../db';
+import { databaseCreatedAt, statements, VerifiedMember } from '../db';
 import { lookupContactById, lookupContactsByCallsign, WildApricotContact } from '../services/wildapricot';
 import { applyMembershipRole } from '../utils/roles';
 import { logger } from '../utils/logger';
@@ -285,7 +285,8 @@ async function handleUptime(interaction: ChatInputCommandInteraction): Promise<v
 // ─── /admin version ────────────────────────────────────────────────────────────
 
 async function handleVersion(interaction: ChatInputCommandInteraction): Promise<void> {
-  const memberCount = (statements.getAllVerifiedMembers.all() as VerifiedMember[]).length;
+  // Same statement as /admin stats, so the two can't disagree.
+  const memberCount = statements.countVerifiedMembers.get()?.count ?? 0;
 
   await interaction.reply({
     embeds: [
@@ -298,6 +299,9 @@ async function handleVersion(interaction: ChatInputCommandInteraction): Promise<
           { name: 'Verified Members',   value: String(memberCount),     inline: true },
           { name: 'Node.js',            value: process.version,         inline: true },
           { name: 'Environment',        value: process.env.NODE_ENV ?? 'unknown', inline: true },
+          // Where the count comes from: a recently created file with 0 members
+          // means the old database was not carried over (see docs/server-setup.md).
+          { name: 'Database',           value: `${config.DATABASE_PATH} · created ${databaseCreatedAt()}`, inline: false },
         )
         .setTimestamp(),
     ],

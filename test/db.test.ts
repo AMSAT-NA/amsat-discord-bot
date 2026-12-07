@@ -1,12 +1,19 @@
 import './setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { db, statements } from '../src/db';
+import { databaseStatus, db, statements } from '../src/db';
 
-test('schema creates the three tables', () => {
+test('schema creates the tables', () => {
   const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[])
     .map(r => r.name).sort();
-  for (const t of ['command_usage', 'pending_verifications', 'verified_members']) assert.ok(tables.includes(t), t);
+  for (const t of ['command_usage', 'db_meta', 'pending_verifications', 'verified_members']) assert.ok(tables.includes(t), t);
+});
+
+test('databaseStatus reports the path, a new in-memory file and the member count', () => {
+  const s = databaseStatus();
+  assert.equal(s.path, ':memory:');
+  assert.equal(s.newFile, true);
+  assert.equal(s.verifiedMembers, 0);
 });
 
 test('verified member upsert, count and delete', () => {
