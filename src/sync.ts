@@ -22,7 +22,15 @@ export function startSyncJob(client: Client): void {
   logger.info(`Scheduled membership sync: "${config.SYNC_CRON}"`);
 }
 
-async function runSync(client: Client): Promise<void> {
+export interface SyncResult {
+  total: number;
+  synced: number;
+  skipped: number;
+  errors: number;
+}
+
+/** One sync pass. Exported for tests; the cron job above is the only caller. */
+export async function runSync(client: Client): Promise<SyncResult | null> {
   logger.info('Scheduled sync starting: membership roles + command usage prune');
   statements.pruneCommandUsage.run();
 
@@ -31,7 +39,7 @@ async function runSync(client: Client): Promise<void> {
     guild = await client.guilds.fetch(config.DISCORD_GUILD_ID);
   } catch (err) {
     logger.error('Could not fetch guild for sync', { err });
-    return;
+    return null;
   }
 
   const all = statements.getAllVerifiedMembers.all() as VerifiedMember[];
@@ -72,5 +80,7 @@ async function runSync(client: Client): Promise<void> {
     }
   }
 
-  logger.info('Scheduled sync complete: membership roles + command usage prune', { total: all.length, synced, skipped, errors });
+  const result: SyncResult = { total: all.length, synced, skipped, errors };
+  logger.info('Scheduled sync complete: membership roles + command usage prune', result);
+  return result;
 }

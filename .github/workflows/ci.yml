@@ -8,7 +8,8 @@ on:
   workflow_dispatch:   # started by the Dependabot auto-merge workflow after a merge
 
 jobs:
-  # ── Job 1: Typecheck & compile ───────────────────────────────────────────────
+  # ── Job 1: Typecheck, test & compile ─────────────────────────────────────────
+  # Keep the job name: dependabot-automerge.yml waits on this workflow's run.
   build:
     name: Typecheck & Build
     runs-on: ubuntu-latest
@@ -20,13 +21,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version-file: .nvmrc   # same Node as the Dockerfile
+          cache: npm
 
+      # npm ci installs exactly what package-lock.json says and fails if it is
+      # out of step with package.json, instead of quietly rewriting it.
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Typecheck
         run: npm run typecheck
+
+      # Every slash command and subcommand, the nightly sync, the database and
+      # config validation, against faked Discord/WildApricot/SES/feeds.
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
@@ -50,10 +59,20 @@ jobs:
           context: .
           target: production
           push: false
+          load: true
           tags: amsat-discord-bot:ci
           build-args: COMMIT_SHA=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Load the built image's code with its pruned production node_modules:
+      # catches a runtime dependency left in devDependencies, or a native
+      # better-sqlite3 binary that doesn't load on this Alpine/Node.
+      - name: Smoke-test the image
+        run: |
+          docker run --rm --env-file test/smoke.env \
+            -v "$PWD/test/smoke-image.js:/smoke.js:ro" \
+            --entrypoint node amsat-discord-bot:ci /smoke.js
 
   # ── Job 3: Push to ACR (main branch only) ────────────────────────────────────
   push:
