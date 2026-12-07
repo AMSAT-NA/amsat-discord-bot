@@ -30,6 +30,11 @@ test('/admin version: verified member count on an empty database is 0', async ()
   assert.equal(field(i, 'Verified Members'), '0');
 });
 
+test('/admin version shows which database the count comes from and when it was created', async () => {
+  const i = await run('version');
+  assert.match(field(i, 'Database') ?? '', /^:memory: · created \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/);
+});
+
 test('/admin version and /admin stats report the number of verified members', async () => {
   statements.upsertVerifiedMember.run('911', 11, 'm1@example.org', 'Individual', 'Lapsed');
   statements.upsertVerifiedMember.run('912', 12, 'm2@example.org', 'Individual', 'Active');

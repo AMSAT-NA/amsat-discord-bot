@@ -20,6 +20,14 @@ npm error gyp ERR! not ok
 
 Do not add `npm install` or `npm ci` to the production stage. The compiled `.node` binary must come from the builder.
 
+### Verified members show as 0 after a move to a new host
+
+**Symptom:** `/admin version` and `/admin stats` report 0 verified members; members who verified long ago get "Not Verified" from `/membership`.
+
+**Cause:** The bot's state is one SQLite file in the container's `/data`, mounted from the host (`./data` in `deploy/docker-compose.yml`). A new host, or a compose change that mounts a different volume (the deploy compose used a named volume `bot-data` before 2026-06-08), starts with an empty database. The code is fine: it reports the database it has. In December 2026 the bot moved to azure193 this way (#42).
+
+**Fix:** Copy the old `bot.db` (stop the bot first, or copy `bot.db-wal` and `bot.db-shm` with it): see "Moving or restoring the database" in `docs/server-setup.md`. The startup log line `Database opened` (`newFile`, `createdAt`, `verifiedMembers`), the `Started with a NEW, EMPTY database` warning, and the Database field in `/admin version` show which file the bot is using.
+
 ### GitHub Actions `ci.yml` must be in `.github/workflows/`
 
 **Symptom:** Workflow file exists in repo but Actions never triggers.

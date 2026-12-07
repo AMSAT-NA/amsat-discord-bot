@@ -52,6 +52,45 @@ docker compose logs -f
 
 Watch for `Logged in as` and `Registered N commands` to confirm a clean start. Slash commands register automatically on startup.
 
+The startup log also has a `Database opened` line with the path, whether the file is new, when it was created and the number of verified members. On a server that replaces another one, a `Started with a NEW, EMPTY database` warning means the old database wasn't copied: see below.
+
+---
+
+## Moving or restoring the database
+
+All bot state (verified members, pending codes, usage stats) is one SQLite file: `/opt/services/amsat-discord-bot/data/bot.db` on the host, `/data/bot.db` in the container. **A new server, or a change to the volume in the compose file, starts with an empty database** unless you copy it. Members then show as 0 in `/admin version` and `/admin stats`, `/membership` says "Not Verified", and the nightly sync stops managing their roles (#42).
+
+The database runs in WAL mode: until the bot shuts down cleanly, recent writes can be in `bot.db-wal` next to `bot.db`. Stop the bot first (it checkpoints the WAL into `bot.db` on shutdown), or copy all three files (`bot.db`, `bot.db-wal`, `bot.db-shm`) together.
+
+**Count the members in a `bot.db`** (the image has no `sqlite3` CLI, so use its Node):
+
+```bash
+docker run --rm -v /path/to/dir:/d:ro --entrypoint node amsatorg.azurecr.io/amsat-discord-bot:latest \
+  -e "const D=require('better-sqlite3'); const db=new D('/d/bot.db',{readonly:true}); console.log(db.prepare('SELECT COUNT(*) c, MAX(verified_at) last FROM verified_members').get())"
+```
+
+**Find old databases** on a host: `sudo find / -xdev -name 'bot.db*' 2>/dev/null`, `docker volume ls | grep -i bot` (before June 2026 the compose file used a named volume, `bot-data`), and `docker inspect amsat-discord-bot --format '{{json .Mounts}}'` for what the running container uses.
+
+**Move it to this server:**
+
+```bash
+# On the old host: stop the bot so bot.db is complete, then copy it over
+docker stop amsat-discord-bot
+scp /opt/services/amsat-discord-bot/data/bot.db* <user>@<new-host>:/tmp/
+
+# On the new host
+cd /opt/services/amsat-discord-bot
+docker compose stop
+# Move the empty database aside, WAL files included: a stale bot.db-wal
+# next to a different bot.db would be applied to it.
+sudo mkdir -p data/replaced-$(date +%F) && sudo mv data/bot.db* data/replaced-$(date +%F)/ 2>/dev/null || true
+sudo mv /tmp/bot.db* data/
+docker compose up -d
+docker compose logs bot | grep 'Database opened'   # newFile false, verifiedMembers as expected
+```
+
+Then check `/admin version` in Discord. Leave the old host's bot stopped: two bots with the same token fight over the same commands.
+
 ---
 
 ## 3. Uptime Kuma Monitoring

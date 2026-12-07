@@ -5,7 +5,7 @@ import { registerCommands } from './utils/registerCommands';
 import { startSyncJob } from './sync';
 import { logger } from './utils/logger';
 import { startTime, shortSha } from './state';
-import { statements } from './db';
+import { closeDatabase, databaseStatus, statements } from './db';
 import { prefetchTleCatalog } from './commands/tle';
 
 // ─── Discord client ────────────────────────────────────────────────────────────
@@ -110,6 +110,16 @@ client.on(Events.Error, err => {
 
 // ─── Startup ───────────────────────────────────────────────────────────────────
 
+const dbStatus = databaseStatus();
+logger.info('Database opened', dbStatus);
+if (dbStatus.newFile && config.NODE_ENV === 'production') {
+  logger.warn(
+    'Started with a NEW, EMPTY database. If this bot ran before (another host or volume), ' +
+    'its bot.db was not carried over: see "Moving or restoring the database" in docs/server-setup.md.',
+    { path: dbStatus.path },
+  );
+}
+
 client.login(config.DISCORD_TOKEN).catch(err => {
   logger.error('Failed to authenticate with Discord', { err });
   process.exit(1);
@@ -120,6 +130,8 @@ client.login(config.DISCORD_TOKEN).catch(err => {
 function shutdown(signal: string): void {
   logger.info(`Received ${signal}, shutting down gracefully…`);
   client.destroy();
+  // Checkpoints the WAL into bot.db, so the file can be copied or backed up on its own.
+  closeDatabase();
   process.exit(0);
 }
 

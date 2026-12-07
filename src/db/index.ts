@@ -9,6 +9,12 @@ if (!fs.existsSync(dbDir)) {
   fs.mkdirSync(dbDir, { recursive: true });
 }
 
+// Whether this start creates the database file. A new, empty database in
+// production usually means the old bot.db was not carried over (new host,
+// changed volume) — see docs/server-setup.md "Moving or restoring the database".
+const inMemory = config.DATABASE_PATH === ':memory:';
+export const isNewDatabase = inMemory || !fs.existsSync(config.DATABASE_PATH);
+
 export const db = new Database(config.DATABASE_PATH);
 
 // WAL mode gives better read concurrency; foreign keys for referential integrity
@@ -55,7 +61,49 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_command_usage_name_created
     ON command_usage(command_name, created_at);
+
+  -- Facts about the database file itself (created_at), for /admin version
+  CREATE TABLE IF NOT EXISTS db_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
 `);
+
+// created_at: exact for a file created by this version; for a file that
+// existed before db_meta was added, the earliest date we can vouch for.
+db.prepare('INSERT OR IGNORE INTO db_meta (key, value) VALUES (?, ?)').run(
+  'created_at',
+  (isNewDatabase ? '' : 'before ') + new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC',
+);
+
+/** When the database file was created, e.g. "2026-12-07 08:00:00 UTC". */
+export function databaseCreatedAt(): string {
+  const row = db.prepare<[string], { value: string }>('SELECT value FROM db_meta WHERE key = ?').get('created_at');
+  return row?.value ?? 'unknown';
+}
+
+export interface DatabaseStatus {
+  path: string;
+  newFile: boolean;
+  createdAt: string;
+  verifiedMembers: number;
+}
+
+/** Facts logged at startup, so a fresh or wrong database is obvious in the logs. */
+export function databaseStatus(): DatabaseStatus {
+  const row = db.prepare<[], { count: number }>('SELECT COUNT(*) AS count FROM verified_members').get();
+  return {
+    path: config.DATABASE_PATH,
+    newFile: isNewDatabase,
+    createdAt: databaseCreatedAt(),
+    verifiedMembers: row?.count ?? 0,
+  };
+}
+
+/** Close the database, checkpointing the WAL into the main file. Safe to call twice. */
+export function closeDatabase(): void {
+  if (db.open) db.close();
+}
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
