@@ -123,6 +123,12 @@ Log levels by use:
 
 ---
 
+## Security checks
+
+- **CodeQL** (`.github/workflows/codeql.yml`) scans the TypeScript and the workflows on every PR, on `main` and weekly. Results show on the PR and under Security → Code scanning. Fix a new high or critical alert before merging; dismiss a false positive with a reason rather than changing the queries. It's a separate workflow, so Dependabot auto-merge (which waits for `ci.yml`) doesn't wait for it.
+- **Secret scanning and push protection** are repo settings. If push protection blocks a push, remove the secret from the commit and rotate it.
+- Org standard and template: amsat-it-infra [`docs/agents/REPO-SECURITY.md`](https://github.com/AMSAT-NA/amsat-it-infra/blob/main/docs/agents/REPO-SECURITY.md). Leave CodeQL default setup off in the settings: it conflicts with the workflow.
+
 ## Dockerfile / Build
 
 The Dockerfile uses a **two-stage build**:

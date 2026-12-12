@@ -1,0 +1,52 @@
+name: CodeQL
+
+# Code scanning with CodeQL (advanced setup). Results appear under
+# Security -> Code scanning. Policy and placeholders:
+# docs/agents/REPO-SECURITY.md in AMSAT-NA/amsat-it-infra.
+#
+# Leave CodeQL "default setup" off in the repo's settings: GitHub refuses
+# uploads from this workflow while default setup is on.
+#
+# Languages: actions, javascript-typescript (the bot, src/ and test/).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, so new queries run against code that hasn't changed.
+    - cron: "43 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read            # read workflow run metadata
+      security-events: write   # upload results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # Every language we use is interpreted: nothing to build.
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
