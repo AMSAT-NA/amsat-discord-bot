@@ -415,7 +415,7 @@ async function getGpJsonEntries(forceRefresh = false): Promise<GpJsonEntry[]> {
 }
 
 async function fetchGpJsonEntries(): Promise<GpJsonEntry[]> {
-  const { data, status } = await axios.get<unknown>(config.GP_JSON_URL, {
+  const { data, status } = await axios.get<unknown>(config.GP_GPDATA_URL, {
     timeout: 15000,
   });
 

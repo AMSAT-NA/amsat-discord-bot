@@ -149,7 +149,7 @@ jobs:
           WILDAPRICOT_API_KEY=${{ secrets.WILDAPRICOT_API_KEY }}
           SATELLITE_STATUS_API_CATALOG_ENDPOINT=${{ vars.SATELLITE_STATUS_API_CATALOG_ENDPOINT }}
           GP_TLE_URL=${{ vars.GP_TLE_URL }}
-          GP_JSON_URL=${{ vars.GP_JSON_URL }}
+          GP_GPDATA_URL=${{ vars.GP_GPDATA_URL }}
           AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_REGION=${{ vars.AWS_REGION }}
