@@ -13,7 +13,7 @@
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {
-    "@aws-sdk/client-ses": "^3.1188.0",
+    "@aws-sdk/client-ses": "^3.1192.0",
     "axios": "^1.22.0",
     "better-sqlite3": "^13.2.0",
     "discord.js": "^14.28.1",
@@ -25,9 +25,9 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "@types/node-cron": "^4.6.0",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
     "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.5.0"
   },
