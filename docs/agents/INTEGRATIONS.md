@@ -153,3 +153,13 @@ The configured catalog endpoint is used for `/tle` satellite name enumeration:
 - "Did you mean?" suggestions when `/tle get` misses
 
 The catalog is cached in-memory and refreshed periodically to reduce API calls.
+
+## AMSAT orbital data (orbdata.amsat.org)
+
+**TLE feed:** `https://orbdata.amsat.org/tle/current/nasabare.txt` (`GP_TLE_URL`)  
+**GP JSON feed:** `https://orbdata.amsat.org/gpdata/current/daily-bulletin.json` (`GP_JSON_URL`)
+
+Both come from AMSAT-NA/gpdata, published by 00:00 and 12:00 UTC. They used to live on `www.amsat.org/tle/` and `newark192.amsat.org/gpdata/`, which are being retired.
+
+- `/tle get` needs `nasabare.txt`, not `daily-bulletin.txt`: the parser reads strict name / line 1 / line 2 triplets, and the bulletin's header text would throw the triplets out of line.
+- Production values come from the repo variables `GP_TLE_URL` and `GP_JSON_URL` (written into `.env` by `ci.yml`), not from `.env.example`. Changing a feed host means changing those variables and redeploying.
