@@ -20,7 +20,7 @@ Object.assign(process.env, {
   WILDAPRICOT_API_KEY: 'test-wa-key',
   SATELLITE_STATUS_API_CATALOG_ENDPOINT: 'https://status.example.test/api/v1/catalog',
   GP_TLE_URL: 'https://gp.example.test/nasabare.txt',
-  GP_JSON_URL: 'https://gp.example.test/gp.json',
+  GP_GPDATA_URL: 'https://gp.example.test/gp.json',
   AWS_ACCESS_KEY_ID: 'test',
   AWS_SECRET_ACCESS_KEY: 'test',
   AWS_REGION: 'us-east-1',
@@ -47,7 +47,7 @@ export interface FakeHttp {
   contacts: WildApricotContact[];
   /** Raw "NASA bare" TLE text served at GP_TLE_URL. */
   tleText: string;
-  /** JSON served at GP_JSON_URL. */
+  /** JSON served at GP_GPDATA_URL. */
   gpJson: unknown;
   /** JSON served at the status catalog endpoint. */
   catalog: unknown;
@@ -88,7 +88,7 @@ mock.method(axios, 'get', async (url: string, opts?: { params?: Record<string, u
   if (http.failUrls.some(u => url.includes(u))) throw new Error(`network error: ${url}`);
 
   if (url === process.env.GP_TLE_URL) return { status: 200, data: http.tleText };
-  if (url === process.env.GP_JSON_URL) return { status: 200, data: http.gpJson };
+  if (url === process.env.GP_GPDATA_URL) return { status: 200, data: http.gpJson };
   if (url === process.env.SATELLITE_STATUS_API_CATALOG_ENDPOINT) return { status: 200, data: http.catalog };
 
   const byId = url.match(/\/Accounts\/42\/Contacts\/(\d+)$/);
