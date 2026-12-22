@@ -4,7 +4,7 @@ name: Daily digest
 # Dependabot PRs waiting for review, and failed runs on main, for the last
 # 24 hours. Nothing is posted on a day with nothing to report.
 # Needs the DISCORD_WEBHOOK_URL Actions secret.
-# Policy: docs/agents/IMAGE-UPDATES.md in AMSAT-NA/amsat-it-infra.
+# Policy: docs/agents/IMAGE-UPDATES.md in the AMSAT IT Internal repo.
 
 on:
   schedule:

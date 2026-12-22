@@ -8,7 +8,7 @@ name: Dependabot auto-merge
 #
 # DISCORD_WEBHOOK_URL must exist as a *Dependabot* secret: workflows started by
 # Dependabot cannot read Actions secrets.
-# Policy: docs/security-baseline.md in AMSAT-NA/amsat-it-infra.
+# Policy: docs/security-baseline.md in the AMSAT IT Internal repo.
 
 on:
   pull_request:

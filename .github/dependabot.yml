@@ -2,7 +2,7 @@
 # Digest, patch and minor updates (every ecosystem) are merged and deployed
 # automatically by .github/workflows/dependabot-automerge.yml after the
 # cooldown below and once checks pass; majors wait for review.
-# Policy: docs/security-baseline.md in AMSAT-NA/amsat-it-infra.
+# Policy: docs/security-baseline.md in the AMSAT IT Internal repo.
 version: 2
 updates:
   - package-ecosystem: docker
@@ -19,7 +19,7 @@ updates:
     cooldown:
       # Wait before taking a release, so a malicious or broken version is
       # usually pulled first. Security updates are not delayed.
-      # AMSAT standard: 3 days, every ecosystem (amsat-it-infra IMAGE-UPDATES.md).
+      # AMSAT standard: 3 days, every ecosystem (AMSAT IT Internal repo, IMAGE-UPDATES.md).
       default-days: 3
     commit-message:
       prefix: "chore(deps)"
@@ -35,7 +35,7 @@ updates:
     cooldown:
       # Wait before taking a release, so a malicious or broken version is
       # usually pulled first. Security updates are not delayed.
-      # AMSAT standard: 3 days, every ecosystem (amsat-it-infra IMAGE-UPDATES.md).
+      # AMSAT standard: 3 days, every ecosystem (AMSAT IT Internal repo, IMAGE-UPDATES.md).
       default-days: 3
     commit-message:
       prefix: "chore(deps)"
@@ -51,7 +51,7 @@ updates:
     cooldown:
       # Wait before taking a release, so a malicious or broken version is
       # usually pulled first. Security updates are not delayed.
-      # AMSAT standard: 3 days, every ecosystem (amsat-it-infra IMAGE-UPDATES.md).
+      # AMSAT standard: 3 days, every ecosystem (AMSAT IT Internal repo, IMAGE-UPDATES.md).
       default-days: 3
     commit-message:
       prefix: "chore(deps)"
