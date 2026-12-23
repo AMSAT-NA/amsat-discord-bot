@@ -2,7 +2,7 @@ name: CodeQL
 
 # Code scanning with CodeQL (advanced setup). Results appear under
 # Security -> Code scanning. Policy and placeholders:
-# docs/agents/REPO-SECURITY.md in AMSAT-NA/amsat-it-infra.
+# docs/agents/REPO-SECURITY.md in the AMSAT IT Internal repo.
 #
 # Leave CodeQL "default setup" off in the repo's settings: GitHub refuses
 # uploads from this workflow while default setup is on.
